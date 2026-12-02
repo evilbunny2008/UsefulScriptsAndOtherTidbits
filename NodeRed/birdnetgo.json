@@ -1,0 +1,108 @@
+[
+ {
+  "id": "bn_tab",
+  "type": "tab",
+  "label": "BirdNET summary",
+  "disabled": false,
+  "info": "Counts BirdNET-Go detections per day and publishes a retained summary to birdnet/summary."
+ },
+ {
+  "id": "bn_in",
+  "type": "mqtt in",
+  "z": "bn_tab",
+  "name": "BirdNET (all topics)",
+  "topic": "birdnet/#",
+  "qos": "1",
+  "datatype": "auto-detect",
+  "broker": "bn_broker",
+  "nl": false,
+  "rap": true,
+  "rh": 0,
+  "inputs": 0,
+  "x": 150,
+  "y": 100,
+  "wires": [
+   [
+    "bn_fn"
+   ]
+  ]
+ },
+ {
+  "id": "bn_tick",
+  "type": "inject",
+  "z": "bn_tab",
+  "name": "Every 5 min (midnight rollover)",
+  "props": [
+   {
+    "p": "topic",
+    "vt": "str"
+   }
+  ],
+  "repeat": "300",
+  "crontab": "",
+  "once": false,
+  "onceDelay": 0.1,
+  "topic": "tick",
+  "x": 180,
+  "y": 160,
+  "wires": [
+   [
+    "bn_fn"
+   ]
+  ]
+ },
+ {
+  "id": "bn_fn",
+  "type": "function",
+  "z": "bn_tab",
+  "name": "Daily summary (en-AU)",
+  "func": "// Daily BirdNET-Go summary -> retained birdnet/summary (en-AU, Sydney time)\nconst TZ = 'Australia/Sydney';\nconst LOCALE = 'en-AU';\nconst today = () => new Date().toLocaleDateString(LOCALE, { timeZone: TZ });          // e.g. 03/12/2026\nconst stamp = () => new Date().toLocaleString(LOCALE, { timeZone: TZ, hour12: false }); // e.g. 03/12/2026, 10:21:05\nconst fresh = () => ({ date: today(), total: 0, species_count: 0, updated: null, last: null, species: {} });\n\nlet d = msg.payload;\nif (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = {}; } }\n\n// On deploy/restart the retained summary comes back from the broker: restore it\nif (msg.topic === 'birdnet/summary') {\n    const s = context.get('summary');\n    if (d && d.date === today() && d.species && (!s || d.total > s.total)) {\n        delete d.top10;\n        context.set('summary', d);\n        node.status({ fill: 'blue', shape: 'dot', text: `restored ${d.total} detections` });\n    }\n    return null;\n}\n\nlet s = context.get('summary');\nif (!s || s.date !== today()) s = fresh();   // new day (Sydney time) -> start again\n\nif (msg.topic !== 'tick') {                  // 'tick' just republishes (and rolls over at midnight)\n    const name = d.CommonName || d.commonName || d.common_name;\n    if (!name) return null;                  // sound levels etc.\n    const conf = Number(d.Confidence ?? d.confidence ?? 0);\n    const now = stamp();\n    const sp = s.species[name] || { scientific: d.ScientificName || d.scientificName || '', count: 0, max_conf: 0, first_seen: now };\n    sp.count += 1;\n    sp.max_conf = Math.max(sp.max_conf, Math.round(conf * 100) / 100);\n    sp.last_seen = now;\n    s.species[name] = sp;\n    s.total += 1;\n    s.species_count = Object.keys(s.species).length;\n    s.last = { name, confidence: conf, time: now, source: d.Source || d.source || '' };\n    s.updated = now;\n}\ncontext.set('summary', s);\nnode.status({ fill: 'green', shape: 'dot', text: `${s.total} detections, ${s.species_count} species` });\n\nconst out = Object.assign({}, s, {\n    top10: Object.entries(s.species).sort((a, b) => b[1].count - a[1].count).slice(0, 10)\n        .map(([name, v]) => ({ name, count: v.count }))\n});\nreturn { topic: 'birdnet/summary', payload: out, retain: true };\n",
+  "outputs": 1,
+  "timeout": 0,
+  "noerr": 0,
+  "initialize": "",
+  "finalize": "",
+  "libs": [],
+  "x": 430,
+  "y": 120,
+  "wires": [
+   [
+    "bn_out",
+    "bn_dbg"
+   ]
+  ]
+ },
+ {
+  "id": "bn_out",
+  "type": "mqtt out",
+  "z": "bn_tab",
+  "name": "birdnet/summary (retained)",
+  "topic": "",
+  "qos": "1",
+  "retain": "",
+  "respTopic": "",
+  "contentType": "",
+  "userProps": "",
+  "correl": "",
+  "expiry": "",
+  "broker": "bn_broker",
+  "x": 690,
+  "y": 100,
+  "wires": []
+ },
+ {
+  "id": "bn_dbg",
+  "type": "debug",
+  "z": "bn_tab",
+  "name": "summary",
+  "active": false,
+  "tosidebar": true,
+  "console": false,
+  "tostatus": false,
+  "complete": "payload",
+  "targetType": "msg",
+  "x": 660,
+  "y": 160,
+  "wires": []
+ }
+]
