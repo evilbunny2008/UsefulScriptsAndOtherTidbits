@@ -1,5 +1,12 @@
 #!/bin/sh
 
+# no longer needed with OpenWRT 25.12.x
+#
+# apk upgrade 
+
+exit
+
+
 # From https://blog.lostgeek.net/upgrade-all-script-for-openwrt/
 
 opkg update
