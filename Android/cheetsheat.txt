@@ -1,0 +1,2 @@
+after copying files using adb or adbfs run the following command to index the files so apps can see them
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music
