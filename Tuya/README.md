@@ -42,21 +42,21 @@ python3 -m venv ../tuya-venv
 
 ```sh
 chmod +x tuya_keys.py
-chmod +x path/to/tuya_fan.py
+...
 ```
 
 The shebangs use relative paths, so run the scripts from their own folder
-(`./tuya_keys.py`). Anywhere else, such as a Node-RED exec node, call the venv's
+(`./Arlec/tuya_keys.py`). Anywhere else, such as a Node-RED exec node, call the venv's
 Python explicitly:
 
 ```sh
-/full/path/to/tuya-venv/bin/python3 /full/path/to/tuya_fan.py Fan_01 status
+./Arlec/tuya_fan.py Fan_01 status
 ```
 
 ## 4. Get the keys and IPs
 
 ```sh
-./tuya_keys.py                          # QR scan the first time only
+./Arlec/tuya_keys.py                          # QR scan the first time only
 ../tuya-venv/bin/python -m tinytuya scan  # LAN IPs and protocol versions
 ```
 
@@ -65,7 +65,7 @@ by device id:
 
 ```json
 {
-  "DEVICE_ID": {"ip": "192.168.x.x", "version": "3.5"}
+  "bfb30d2........": {"ip": "192.168.x.x", "version": "3.5"}
 }
 ```
 
